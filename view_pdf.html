@@ -97,13 +97,11 @@
     </div>
 
     <div class="pdf-container">
-
         <iframe
             id="pdf-viewer"
             src=""
             allow="autoplay">
         </iframe>
-
     </div>
 
 </div>
@@ -152,14 +150,6 @@
 
     // Link Google Drive
     document.getElementById('open-drive').href = driveUrl;
-
-    // Link Download
-    document.getElementById('download-pdf').href = downloadUrl;
-
-    document.getElementById('download-pdf').target = '_blank';
-
-    document.getElementById('download-pdf').rel =
-        'noopener noreferrer';
 
     // Judul browser
     document.title = title + ' - PDF Viewer';
