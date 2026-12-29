@@ -5,9 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>PDF Viewer - Dokumen</title>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <title>PDF Viewer</title>
 
     <style>
         * {
@@ -15,93 +13,76 @@
         }
 
         body {
-            font-family: Arial, sans-serif;
             margin: 0;
             padding: 15px;
+            font-family: Arial, sans-serif;
             background: #f4f4f4;
             color: #333;
         }
 
         .viewer-container {
             width: 100%;
-            max-width: 1000px;
-            margin: 0 auto;
+            max-width: 1200px;
+            margin: auto;
             background: #fff;
             padding: 20px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
             border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,.1);
         }
 
         .document-info {
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 15px;
             line-height: 1.6;
         }
 
-        .document-info h3 {
-            margin-bottom: 5px;
+        .pdf-container {
+            width: 100%;
+            height: 85vh;
+            min-height: 500px;
+            overflow: hidden;
         }
 
-        .controls {
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .actions {
             display: flex;
             justify-content: center;
-            align-items: center;
+            gap: 10px;
             flex-wrap: wrap;
-            gap: 8px;
             margin-bottom: 15px;
         }
 
-        button {
-            padding: 8px 14px;
+        .actions a {
+            display: inline-block;
+            padding: 9px 16px;
             background: #007bff;
             color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
         }
 
-        button:hover {
+        .actions a:hover {
             background: #0056b3;
         }
 
-        button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-
-        #pdf-canvas {
-            display: block;
-            width: 100%;
-            height: auto;
-            border: 1px solid #ddd;
-            background: white;
-        }
-
-        .pdf-container {
-            position: relative;
-            width: 100%;
-            overflow: hidden;
-            text-align: center;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 30px;
-        }
-
-        .error {
-            color: #dc3545;
-            text-align: center;
-            padding: 20px;
-        }
-
-        @media (max-width: 576px) {
+        @media(max-width:576px) {
             body {
                 padding: 5px;
             }
 
             .viewer-container {
                 padding: 10px;
+            }
+
+            .pdf-container {
+                height: 80vh;
+                min-height: 400px;
             }
         }
     </style>
@@ -113,273 +94,91 @@
 
     <div class="document-info">
         <h3 id="document-title">Memuat Dokumen...</h3>
-
         <strong>DOCUMENT PDF VIEWER</strong>
     </div>
 
-    <div class="controls">
+    <div class="actions">
 
-        <button id="prev-page" disabled>
-            &laquo; Sebelumnya
-        </button>
+        <a id="open-drive"
+           href="#"
+           target="_blank"
+           rel="noopener noreferrer">
+            Buka Google Drive
+        </a>
 
-        <span>
-            Halaman:
-            <span id="page-num">-</span>
-            /
-            <span id="page-count">-</span>
-        </span>
-
-        <button id="next-page" disabled>
-            Selanjutnya &raquo;
-        </button>
-
-        <button id="download-pdf" type="button">
-            &#8681; Download PDF
-        </button>
+        <a id="download-pdf" href="#">
+            Download PDF
+        </a>
 
     </div>
-
-    <div id="loading" class="loading">
-        Memuat dokumen PDF...
-    </div>
-
-    <div id="pdf-error" class="error" style="display:none;"></div>
 
     <div class="pdf-container">
-        <canvas id="pdf-canvas"></canvas>
+
+        <iframe
+            id="pdf-viewer"
+            src=""
+            allow="autoplay">
+        </iframe>
+
     </div>
 
 </div>
 
 <script>
 
-    // ==========================================
-    // 1. MEMBACA PARAMETER URL
-    // ==========================================
-
+    // Membaca parameter URL
     const params = new URLSearchParams(window.location.search);
 
     const fileId = params.get('file');
+
     const title = params.get('title') || 'Dokumen PDF';
 
+    // Validasi ID
+    if (!fileId || !/^[a-zA-Z0-9_-]+$/.test(fileId)) {
+
+        document.getElementById('document-title').textContent =
+            'Dokumen tidak ditemukan';
+
+        throw new Error('ID Google Drive tidak valid');
+
+    }
+
+    // URL Google Drive Preview
+    const previewUrl =
+        'https://drive.google.com/file/d/' +
+        encodeURIComponent(fileId) +
+        '/preview';
+
+    // URL Google Drive
+    const driveUrl =
+        'https://drive.google.com/file/d/' +
+        encodeURIComponent(fileId) +
+        '/view';
+
+    // URL Download
+    const downloadUrl =
+        'https://drive.google.com/uc?export=download&id=' +
+        encodeURIComponent(fileId);
+
+    // Menampilkan judul
     document.getElementById('document-title').textContent = title;
 
-    // Validasi ID Google Drive
-    if (!fileId || !/^[a-zA-Z0-9_-]+$/.test(fileId)) {
-        showError('ID dokumen tidak valid.');
-        throw new Error('Invalid Google Drive ID');
-    }
+    // Memuat PDF
+    document.getElementById('pdf-viewer').src = previewUrl;
 
-    // ==========================================
-    // 2. SUMBER PDF GOOGLE DRIVE
-    // ==========================================
+    // Link Google Drive
+    document.getElementById('open-drive').href = driveUrl;
 
-    const url = 'https://drive.google.com/uc?export=download&id='
-        + encodeURIComponent(fileId);
+    // Link Download
+    document.getElementById('download-pdf').href = downloadUrl;
 
-    // ==========================================
-    // 3. KONFIGURASI PDF.JS
-    // ==========================================
+    document.getElementById('download-pdf').target = '_blank';
 
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    document.getElementById('download-pdf').rel =
+        'noopener noreferrer';
 
-    let pdfDoc = null;
-    let pageNum = 1;
-    let pageRendering = false;
-    let pageNumPending = null;
-
-    const canvas = document.getElementById('pdf-canvas');
-    const ctx = canvas.getContext('2d');
-
-    const loading = document.getElementById('loading');
-    const errorBox = document.getElementById('pdf-error');
-
-    // ==========================================
-    // 4. RENDER HALAMAN PDF
-    // ==========================================
-
-    function renderPage(num) {
-
-        pageRendering = true;
-
-        pdfDoc.getPage(num).then(function(page) {
-
-            const containerWidth =
-                document.querySelector('.pdf-container').clientWidth;
-
-            const viewportOriginal = page.getViewport({
-                scale: 1
-            });
-
-            const scale = containerWidth / viewportOriginal.width;
-
-            const viewport = page.getViewport({
-                scale: scale
-            });
-
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
-
-            return page.render({
-                canvasContext: ctx,
-                viewport: viewport
-            }).promise;
-
-        }).then(function() {
-
-            pageRendering = false;
-
-            if (pageNumPending !== null) {
-
-                const pending = pageNumPending;
-                pageNumPending = null;
-
-                renderPage(pending);
-            }
-
-            updateButtons();
-
-        }).catch(function(error) {
-
-            pageRendering = false;
-            showError(error);
-
-        });
-
-        document.getElementById('page-num').textContent = num;
-    }
-
-    // ==========================================
-    // 5. ANTREAN RENDER HALAMAN
-    // ==========================================
-
-    function queueRenderPage(num) {
-
-        if (pageRendering) {
-            pageNumPending = num;
-        } else {
-            renderPage(num);
-        }
-    }
-
-    // ==========================================
-    // 6. NAVIGASI HALAMAN
-    // ==========================================
-
-    function onPrevPage() {
-
-        if (pageNum <= 1) return;
-
-        pageNum--;
-
-        queueRenderPage(pageNum);
-
-        updateButtons();
-    }
-
-    function onNextPage() {
-
-        if (!pdfDoc || pageNum >= pdfDoc.numPages) return;
-
-        pageNum++;
-
-        queueRenderPage(pageNum);
-
-        updateButtons();
-    }
-
-    function updateButtons() {
-
-        document.getElementById('prev-page').disabled =
-            pageNum <= 1;
-
-        document.getElementById('next-page').disabled =
-            !pdfDoc || pageNum >= pdfDoc.numPages;
-    }
-
-    document.getElementById('prev-page')
-        .addEventListener('click', onPrevPage);
-
-    document.getElementById('next-page')
-        .addEventListener('click', onNextPage);
-
-    // ==========================================
-    // 7. LOAD PDF
-    // ==========================================
-
-    pdfjsLib.getDocument({
-        url: url
-    }).promise.then(function(pdf) {
-
-        pdfDoc = pdf;
-
-        document.getElementById('page-count').textContent =
-            pdfDoc.numPages;
-
-        loading.style.display = 'none';
-
-        updateButtons();
-
-        renderPage(pageNum);
-
-    }).catch(function(error) {
-
-        showError(error);
-
-    });
-
-    // ==========================================
-    // 8. MENAMPILKAN ERROR
-    // ==========================================
-
-    function showError(error) {
-
-        console.error('PDF ERROR:', error);
-
-        loading.style.display = 'none';
-
-        errorBox.style.display = 'block';
-
-        errorBox.textContent =
-            'Gagal menampilkan dokumen PDF. Pastikan dokumen Google Drive dapat diakses dan mendukung permintaan PDF dari website.';
-    }
-
-    // ==========================================
-    // 9. RESPONSIVE RESIZE
-    // ==========================================
-
-    let resizeTimer;
-
-    window.addEventListener('resize', function() {
-
-        clearTimeout(resizeTimer);
-
-        resizeTimer = setTimeout(function() {
-
-            if (pdfDoc && !pageRendering) {
-                queueRenderPage(pageNum);
-            }
-
-        }, 300);
-
-    });
-
-    // ==========================================
-    // 10. DOWNLOAD PDF
-    // ==========================================
-
-    document.getElementById('download-pdf')
-        .addEventListener('click', function() {
-
-            window.open(
-                url,
-                '_blank',
-                'noopener,noreferrer'
-            );
-
-        });
+    // Judul browser
+    document.title = title + ' - PDF Viewer';
 
 </script>
 
